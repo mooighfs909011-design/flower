@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Bouquet for You 🌸</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:#040205;color:#c9b8bd;
+font-family:Consolas,monospace;display:flex;align-items:center;justify-content:center;padding:18px}
+main{width:min(100%,620px);text-align:center}
+h1{font:500 22px Georgia,serif;color:#e8cbd2;margin:0 0 14px}
+.frame{background:#050305;border:1px solid #35232c;border-radius:14px;padding:12px;box-shadow:0 15px 60px #000}
+canvas{display:block;width:min(100%,540px);height:auto;image-rendering:pixelated;margin:auto;background:#040205;border-radius:6px}
+.controls{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+button{background:#241622;color:#f0dce2;border:1px solid #79516a;border-radius:20px;padding:9px 17px;font:inherit;cursor:pointer}
+button:hover{background:#43263b}
+#code{display:none;text-align:left;white-space:pre-wrap;max-height:150px;overflow:auto;font-size:11px;line-height:1.5;padding:12px;background:#090609;border-radius:8px;color:#c9b8bd}
+.note{font:italic 15px Georgia,serif;color:#d7aebc;margin:14px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>A little bouquet for you</h1>
+<div class="frame">
+<canvas id="scene" width="540" height="680"></canvas>
+<div class="controls">
+<button id="replay">↻ Replay</button><button id="toggle">Show code</button>
+</div>
+<pre id="code">A little bouquet, blooming just for you.
+Moonlight, flowers, a ribbon, and falling petals. ♡</pre>
+</div>
+<p class="note">Made with love ♡</p>
+</main>
+<script>
+(() => {
+const W=270,H=340,S=2,FPS=24, PETAL=[206,140,150],RIBBON=[112,92,170],N=38,BG=[4,2,5],KNOT=[146,252];
+const canvas=document.querySelector("#scene"),ctx=canvas.getContext("2d");
+const off=document.createElement("canvas");off.width=W;off.height=H;const g=off.getContext("2d");
+const rand=(()=>{let s=7;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}})();
+const range=(a,b)=>a+(b-a)*rand(), clamp=x=>Math.max(0,Math.min(1,x));
+const ease=x=>(x=clamp(x))*x*(3-2*x);
+const shade=(c,k)=>c.map(v=>Math.max(0,Math.min(255,Math.floor(v*k))));
+const bez=(a,b,c,t)=>a.map((v,i)=>(1-t)**2*v+2*(1-t)*t*b[i]+t*t*c[i]);
+let flowers=[];
+for(let i=0;i<N;i++){let r=Math.sqrt((i+.5)/N),a=i*2.39996;flowers.push({x:130+Math.cos(a)*r*72+range(-4,4),y:112+Math.sin(a)*r*55+range(-4,4),size:range(13,18),angle:range(0,Math.PI*2),tone:range(.72,1.12),delay:2.6+r*2+range(0,.6)})}
+flowers.sort((a,b)=>a.y-b.y);
+const stars=Array.from({length:90},()=>[Math.floor(rand()*W),Math.floor(rand()*H),rand()*Math.PI*2]);
+const petals=Array.from({length:45},()=>({x:range(-20,W+20),offset:rand(),speed:range(.05,.11),size:range(2.5,5),phase:rand()*Math.PI*2}));
+let frame=0,showCode=false,last=0;
+function line(points,color,width=1){g.beginPath();g.moveTo(...points[0]);for(let p of points.slice(1))g.lineTo(...p);g.strokeStyle=color;g.lineWidth=width;g.stroke()}
+function drawMoon(t){
+ let a=ease(t/1.8),cx=92,cy=62,r=46;
+ g.save();g.globalAlpha=a;g.shadowColor="#5a3c42";g.shadowBlur=18;g.fillStyle="#78605a";g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill();g.shadowBlur=0;
+ for(let i=0;i<60;i++){let an=randSeed[i][0],q=randSeed[i][1],sz=randSeed[i][2];g.fillStyle=`rgba(48,30,32,${.13+sz*.2})`;g.beginPath();g.arc(cx+Math.cos(an)*q,cy+Math.sin(an)*q,sz*4,0,Math.PI*2);g.fill()}g.restore();
+}
+const randSeed=Array.from({length:60},()=>[range(0,Math.PI*2),Math.sqrt(rand())*38,range(.5,1.8)]);
+function drawStems(t){
+ let grow=ease((t-.8)/1.6);
+ flowers.forEach((f,i)=>{let top=[f.x,f.y],mid=[(f.x+KNOT[0])/2,KNOT[1]-62],pts=[];for(let j=0;j<=12;j++)pts.push(bez(KNOT,mid,top,grow*j/12));line(pts,`rgb(105,${66+i%3*8},55)`,1);
+ if(i%5===0){let tail=[KNOT[0]+(KNOT[0]-f.x)*.22,KNOT[1]+68],end=bez(KNOT,KNOT,tail,ease(t));line([KNOT,end],"rgb(100,60,50)",2)}});
+}
+function drawWrapper(t){
+ let k=ease((t-1.8)/1.2);if(k<=0)return;g.save();g.globalAlpha=.8*k;g.fillStyle="rgb(92,72,72)";g.beginPath();[[146,252],[48,138],[92,172],[134,158],[180,176],[226,132]].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fill();
+ for(let i=0;i<23;i++){let u=i/22,x=48+(226-48)*u,y=140+Math.sin(u*Math.PI*3)*13+18*Math.sin(u*Math.PI);line([[146,252],[x,y]],i%3===0?"rgb(165,138,128)":"rgb(118,94,92)",1)}g.restore();
+}
+function drawFlower(f,t,i){
+ let bloom=ease((t-f.delay)/1.1);if(bloom<=0)return;let x=f.x+Math.sin(t*1.3+i)*.8,y=f.y,s=f.size*(.25+.75*bloom);
+ for(let j=0;j<5;j++){let a=f.angle+j*Math.PI*2/5,spread=.25+.42*bloom,tl=a-spread*.55,tr=a+spread*.55;
+ let pts=[[x,y],[x+Math.cos(a-spread)*s*.7,y+Math.sin(a-spread)*s*.7],[x+Math.cos(tl)*s,y+Math.sin(tl)*s],[x+Math.cos(a)*s*.82,y+Math.sin(a)*s*.82],[x+Math.cos(tr)*s,y+Math.sin(tr)*s],[x+Math.cos(a+spread)*s*.7,y+Math.sin(a+spread)*s*.7]];
+ let light=f.tone*(1-.18*Math.sin(a));g.beginPath();pts.forEach((p,k)=>k?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=`rgb(${shade(PETAL,light).join(",")})`;g.strokeStyle=`rgb(${shade(PETAL,light*.62).join(",")})`;g.fill();g.stroke();line([[x,y],[x+Math.cos(a)*s*.62,y+Math.sin(a)*s*.62]],`rgb(${shade(PETAL,light*.7).join(",")})`,1)}
+ let c=Math.max(1,s*.2);g.fillStyle=`rgb(${shade([125,52,68],f.tone).join(",")})`;g.beginPath();g.arc(x,y,c,0,Math.PI*2);g.fill();g.fillStyle="#f0cd96";g.fillRect(x,y,1,1);
+}
+function drawRibbon(t){
+ let k=ease((t-4)/1);if(!k)return;let [x,y]=KNOT,sway=Math.sin(t*1.8)*3,dark=shade(RIBBON,.65);
+ for(let side of [-1,1]){let start=[x,y],mid=[x+side*26*k,y+18*k],end=[x+side*17*k+sway,y+52*k],pts=[];for(let j=0;j<=14;j++)pts.push(bez(start,mid,end,j/14));line(pts,`rgb(${dark})`,6);line(pts,`rgb(${RIBBON})`,3);
+ g.beginPath();[[x,y],[x+side*30*k,y-13*k],[x+side*34*k,y+3*k],[x+side*18*k,y+8*k]].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=`rgb(${RIBBON})`;g.fill();g.strokeStyle=`rgb(${shade(RIBBON,1.35)})`;g.stroke();line([[x,y],[x+side*24*k,y-2*k]],`rgb(${dark})`,2)}
+ g.fillStyle=`rgb(${shade(RIBBON,1.15)})`;g.beginPath();g.ellipse(x,y,6,5.5,0,0,Math.PI*2);g.fill();
+}
+function drawPetals(t){
+ if(t<4.5)return;for(let p of petals){let age=(t-4.5)*p.speed-p.offset;if(age<0)continue;age%=1;let x=p.x+Math.sin(age*9+p.phase)*16+age*30,y=-10+age*(H+20),spin=t*2+p.phase,s=p.size,w=s*(.35+.65*Math.abs(Math.cos(spin))),raw=[[-s,0],[0,-w*.7],[s,-w*.3],[s*.6,0],[s,w*.4],[0,w*.7]],pts=raw.map(([px,py])=>[x+px*Math.cos(spin)-py*Math.sin(spin),y+px*Math.sin(spin)+py*Math.cos(spin)]);g.beginPath();pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();g.fillStyle=`rgb(${shade([220,165,175],.65+p.size/14).join(",")})`;g.fill()}
+}
+function render(t){
+ g.fillStyle="rgb(4,2,5)";g.fillRect(0,0,W,H);drawMoon(t);drawStems(t);drawWrapper(t);flowers.forEach((f,i)=>drawFlower(f,t,i));drawRibbon(t);drawPetals(t);
+ stars.forEach(([x,y,p])=>{let v=.5+.5*Math.sin(t*2.2+p);g.fillStyle=`rgb(${shade([200,175,150],.15+.6*v).join(",")})`;g.fillRect(x,y,1,1)});
+ if(t>=5)for(let i=0;i<12;i++){let f=flowers[i*7%flowers.length],v=Math.sin(t*2.5+i*1.7);if(v>.55){let x=f.x+4,y=f.y-3,n=(v-.55)*11;line([[x-n,y],[x+n,y]],"rgb(255,232,226)");line([[x,y-n],[x,y+n]],"rgb(255,232,226)")}}
+ let image=g.getImageData(0,0,W,H),d=image.data;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let idx=(y*W+x)*4;if(x%1===0&&y%1===0){d[idx]*=.98;d[idx+1]*=.98;d[idx+2]*=.98}}g.putImageData(image,0,0);
+ ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(off,0,0,canvas.width,canvas.height);
+}
+function loop(ts){if(ts-last>=1000/FPS){render(frame/FPS);frame++;last=ts}requestAnimationFrame(loop)}
+document.querySelector("#replay").onclick=()=>{frame=0;last=0};
+document.querySelector("#toggle").onclick=()=>{showCode=!showCode;document.querySelector("#code").style.display=showCode?"block":"none";document.querySelector("#toggle").textContent=showCode?"Hide code":"Show code"};
+document.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="r"){frame=0;last=0}else if(e.key.toLowerCase()==="c")document.querySelector("#toggle").click()});
+requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
